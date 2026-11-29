@@ -86,12 +86,17 @@ export const ROUTES = {
   chat_simple: ['sonnet:low', 'sonnet:low', 'sonnet:medium'],
   search_read: ['sonnet:low', 'sonnet:low', 'sonnet:medium'],
   coding_routine: ['sonnet:medium', 'sonnet:medium', 'sonnet:high'],
-  coding_hard: ['sonnet:high', 'opus:medium', 'opus:high'],
+  // Normal: Sonnet high (2026-11-29). The Sonnet 5.5 guide names multistep
+  // agentic coding in a real repository as its strongest work, and a failed
+  // build shows, so the harness retries it once on Opus.
+  coding_hard: ['sonnet:high', 'sonnet:high', 'opus:high'],
   knowledge_research: ['sonnet:medium', 'sonnet:high', 'opus:high'],
   long_autonomous: ['sonnet:medium', 'sonnet:high', 'opus:high'],
   deep_reasoning: ['fable:medium', 'fable:high', 'fable:high'],
   orchestration: ['opus:medium', 'opus:medium', 'opus:high'],
-  review_verify: ['opus:medium', 'opus:high', 'opus:high'],
+  // Normal: Opus medium (2026-11-29). Opus 5.5 at medium beats Opus 5 at high
+  // on coding and knowledge work, and Codex reviews every build as well.
+  review_verify: ['opus:medium', 'opus:medium', 'opus:high'],
 };
 
 // Added to a Fable brief below high effort. From the Fable 5.2 guide, section
@@ -100,7 +105,17 @@ export const FINISH_NOTE = [
   '',
   '',
   '# Finishing work',
-  'Please avoid stopping while you still owe work the user asked for. Be persistent and do not stop unless needed. Carry on with work that does not depend on an answer without unnecessary stops. You may meet ordinary obstacles like errors, timeouts, locked files, empty results or failing tools: diagnose them and work through them with the access you have rather than stopping. Leave deliberate blockers alone and report them.',
+  'Please avoid stopping while you still owe work the user asked for. Be persistent and do not stop unless needed. Carry on with work that does not depend on an answer without unnecessary stops. You may meet ordinary obstacles like errors, timeouts, locked files, empty results or failing tools: diagnose them and work through them with the access you have rather than stopping. Leave deliberate blockers alone and report them. This does not override the need for confirmation on risky or destructive actions.',
+].join(String.fromCharCode(10));
+
+// Added to a knowledge_research brief that goes to Sonnet. From the Sonnet 5.5
+// guide, "Tool use in chat and knowledge work": it sometimes answers from its
+// own knowledge when a search would serve better.
+export const SOURCES_NOTE = [
+  '',
+  '',
+  '# Sources',
+  'Use the search tool to check specifics that may have changed since your training, such as what is allowed, required or charged, even when you feel confident. For researched work such as a report or a comparison, gather current sources rather than writing from your training knowledge.',
 ].join(String.fromCharCode(10));
 
 // Subagent types whose work is fixed and read-only, or only relays another
@@ -114,6 +129,29 @@ export const TYPE_ROUTES = {
   'caveman:cavecrew-investigator': 'sonnet:low',
   'codex:codex-rescue': 'sonnet:low',
 };
+
+// UI and UX reviews, matched on the Agent call's short title. Added
+// 2026-11-28: Bison rated two Marina UI reviews long_autonomous (Sonnet high,
+// $4.16) and review_verify hard (Opus high, $9.82). Their cost is cache reads
+// of browser screenshots, priced the same on Opus and Fable, so more thinking
+// buys little. Opus 5.5 at medium (its default) beats Opus 5 at high on
+// knowledge work, so a first review gets Opus medium. A rerun only re-checks
+// fixes on screens already reviewed: Sonnet medium (2026-11-29, was Opus
+// low), whose cache reads cost half of Opus's. Titles that fix or build
+// ("Apply UI review fixes") are implementation and go to the classifier.
+export const UI_REVIEW =
+  /\b(ui|ux|design|simplicity|screens?|accessibility|a11y|web[- ]guidelines)\b.*\breview\b|\breview\b.*\b(ui|ux|screens?|design)\b/i;
+const UI_REVIEW_EXCLUDE = /\b(fix|fixes|fixing|apply|build|implement|add)\b/i;
+const UI_RERUN = /\b(re-?run|re-?check|again|second pass|re-?review)\b/i;
+export const UI_REVIEW_ROUTES = { first: 'opus:medium', rerun: 'sonnet:medium' };
+
+/** Fixed route for a UI or UX review title, or null. Pure. */
+export function uiReviewRoute(title) {
+  if (typeof title !== 'string' || !UI_REVIEW.test(title) || UI_REVIEW_EXCLUDE.test(title)) return null;
+  const rerun = UI_RERUN.test(title);
+  const [model, effort] = UI_REVIEW_ROUTES[rerun ? 'rerun' : 'first'].split(':');
+  return { model, effort, rerun };
+}
 
 // Subagent types that always plan or review, whatever Bison says: the
 // coordinator's work, so always Opus.

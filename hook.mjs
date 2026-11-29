@@ -17,7 +17,7 @@ import { execFileSync } from 'node:child_process';
 import { appendFile, readFile } from 'node:fs/promises';
 import { basename, dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { COORDINATOR_SUBAGENT_TYPES, EFFORTS, FINISH_NOTE, MODELS, TYPE_ROUTES, route } from './router.mjs';
+import { COORDINATOR_SUBAGENT_TYPES, EFFORTS, FINISH_NOTE, MODELS, SOURCES_NOTE, TYPE_ROUTES, route, uiReviewRoute } from './router.mjs';
 
 const LOG = join(dirname(fileURLToPath(import.meta.url)), 'router.log');
 const SUBAGENT_TOOLS = ['Agent', 'Task'];
@@ -124,8 +124,12 @@ export async function handle(event, { logFile = LOG, ...routeOpts } = {}) {
   const isPlanOrReview = COORDINATOR_SUBAGENT_TYPES.test(input.subagent_type ?? '');
   const startedAt = Date.now();
   const fixed = Object.hasOwn(TYPE_ROUTES, input.subagent_type ?? '') ? TYPE_ROUTES[input.subagent_type].split(':') : null;
+  // UI and UX reviews: a fixed rule on the title, no classifier call.
+  const uiReview = fixed ? null : uiReviewRoute(input.description);
   const choice = fixed
     ? { model: fixed[0], effort: fixed[1], source: 'type', category: null, difficulty: null, confidence: null }
+    : uiReview
+    ? { model: uiReview.model, effort: uiReview.effort, source: 'ui-review', category: null, difficulty: null, confidence: null, rerun: uiReview.rerun }
     : await route(brief, {
         timeoutMs: CLASSIFY_TIMEOUT_MS,
         ...(isPlanOrReview ? { minModel: 'opus' } : {}),
@@ -181,6 +185,8 @@ export async function handle(event, { logFile = LOG, ...routeOpts } = {}) {
   const why =
     choice.source === 'type'
       ? `fixed for ${input.subagent_type}`
+      : choice.source === 'ui-review'
+      ? `UI review rule${choice.rerun ? ', rerun' : ''}`
       : choice.source === 'classifier'
       ? `${choice.category}, ${choice.difficulty}` +
         (typeof choice.confidence === 'number' ? `, ${Math.round(choice.confidence * 100)}% sure` : '') +
@@ -189,7 +195,10 @@ export async function handle(event, { logFile = LOG, ...routeOpts } = {}) {
 
   // Fable below high effort stops early more often: tell it to finish.
   const needsFinishNote = familyOf(model) === 'fable' && EFFORTS.indexOf(effort) < EFFORTS.indexOf('high');
-  const prompt = needsFinishNote && !input.prompt.includes(FINISH_NOTE) ? input.prompt + FINISH_NOTE : input.prompt;
+  let prompt = needsFinishNote && !input.prompt.includes(FINISH_NOTE) ? input.prompt + FINISH_NOTE : input.prompt;
+  // Sonnet on research sometimes skips its search tools: ask for sources.
+  const needsSourcesNote = familyOf(model) === 'sonnet' && choice.category === 'knowledge_research';
+  if (needsSourcesNote && !prompt.includes(SOURCES_NOTE)) prompt += SOURCES_NOTE;
 
   return {
     systemMessage: `Model router: ${model} at ${effort} effort (${why})`,

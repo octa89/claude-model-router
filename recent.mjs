@@ -43,7 +43,11 @@ for (const d of rows) {
     : d.source === 'classifier'
       ? `${d.category}, ${d.difficulty}, ${Math.round((d.confidence ?? 0) * 100)}%` +
         (d.classifier && !/bison/i.test(d.classifier) ? ` (by ${d.classifier.split('/').pop()})` : '')
-      : `safe default${d.error ? ` (${d.error.slice(0, 40)})` : ''}`;
+      : d.source === 'type'
+        ? `fixed for ${d.subagentType}`
+        : d.source === 'ui-review'
+          ? 'UI review rule'
+          : `safe default${d.error ? ` (${d.error.slice(0, 40)})` : ''}`;
   console.log(
     pad(when, 20),
     pad(d.project, 16),

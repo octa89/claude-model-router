@@ -178,6 +178,10 @@ export const parse = (tail: string, sessionId: string): { latest: string; byKey:
       const why =
         decision.source === 'classifier'
           ? `${decision.category}, ${decision.difficulty}${sure}${risk}`
+          : decision.source === 'type'
+          ? `fixed for ${decision.subagentType}`
+          : decision.source === 'ui-review'
+          ? 'UI review rule'
           : 'safe default, Bison gave no clear answer'
 
       if (typeof decision.key === 'string') {

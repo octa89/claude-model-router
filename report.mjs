@@ -52,7 +52,14 @@ export function summarize(decisions, outcomes, ratings) {
   };
   const cells = new Map();
   const cellOf = (d) => {
-    const name = d.source === 'classifier' ? `${d.category} / ${d.difficulty}` : 'safe default (classifier unsure)';
+    const name =
+      d.source === 'classifier'
+        ? `${d.category} / ${d.difficulty}`
+        : d.source === 'type'
+          ? `fixed type ${d.subagentType}`
+          : d.source === 'ui-review'
+            ? 'UI review rule'
+            : 'safe default (classifier unsure)';
     const id = `${name} -> ${d.model} ${d.effort}`;
     if (!cells.has(id)) {
       cells.set(id, { cell: name, chosen: `${d.model} ${d.effort}`, decisions: 0, runs: 0, cost: 0, costed: 0, ms: 0, right: 0, stronger: 0, cheaper: 0, retried: 0 });

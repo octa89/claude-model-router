@@ -25,12 +25,12 @@ Fixed rules then turn those answers into a model and an effort level. The rules 
 | Simple chat | Sonnet low | Sonnet low | Sonnet medium |
 | Search and read | Sonnet low | Sonnet low | Sonnet medium |
 | Routine coding | Sonnet medium | Sonnet medium | Sonnet high |
-| Hard coding | Sonnet high | Opus medium | Opus high |
+| Hard coding | Sonnet high | Sonnet high | Opus high |
 | Research and analysis | Sonnet medium | Sonnet high | Opus high |
 | Long unattended work | Sonnet medium | Sonnet high | Opus high |
 | Deep reasoning, design | Fable medium | Fable high | Fable high |
 | Orchestrating other agents | Opus medium | Opus medium | Opus high |
-| Review and verification | Opus medium | Opus high | Opus high |
+| Review and verification | Opus medium | Opus medium | Opus high |
 
 A Fable brief below high effort gets a short "finish the whole task" section added: the Fable 5.2 guide says it stops early more often at low and medium.
 
@@ -39,9 +39,12 @@ Safety nets:
 - **Unsure or unavailable classifier.** If Bison fails, no key is set, or the chosen category has a probability under 0.4, the subagent gets Sonnet at high; if it fails, it is retried once on Opus. Subagents are never blocked.
 - **Risky work.** A risk probability of 0.4 or more means at least Opus at medium.
 - **Fixed routes by type.** `Explore`, `web-fetch`, `claude-code-guide`, `statusline-setup`, `caveman:cavecrew-investigator` and `codex:codex-rescue` always get Sonnet at low, without asking the classifier: they only read, or relay Codex's work.
+- **UI and UX reviews.** An Agent call whose title names a UI, UX, design, screens, simplicity, accessibility or web-guidelines review gets Opus at medium, without asking the classifier. A rerun ("Rerun", "again", "re-check", "second pass") gets Sonnet at medium: it only re-checks fixes on screens already reviewed, and Sonnet's cache reads cost half of Opus's. Titles that fix, apply, build, implement or add go to the classifier as usual. Why: Bison sent two UI reviews of the same app to Sonnet high ($4.16) and Opus high ($9.82). Their cost is mostly cache reads of browser screenshots, priced the same on Opus and Fable, and Opus 5.5 at medium already beats Opus 5 at high. Fable was not chosen: it costs twice Opus on output and cache writes, and its guide keeps it for the hardest reasoning, which a review is not.
 - **Fixed subagent types.** Subagents of type `Plan`, and any type with "review", "verif" or "audit" in its name, always get Opus, the coordinator.
 - **The session's own choice wins.** A model and effort the session already set for a subagent are left alone.
 - **Effort ceiling.** `xhigh` and `max` are never chosen by the rules.
+- **Notes added to briefs.** Fable below high effort gets the guide's "Finishing work" text, which keeps confirmation for risky or destructive actions. A research brief that goes to Sonnet gets the guide's "gather current sources" text, because Sonnet sometimes answers research from its own knowledge.
+- **Changes on 2026-11-29**, from the Opus 5.5 and Sonnet 5.5 guides: normal hard coding moved from Opus medium to Sonnet high (a failed build shows and is retried on Opus), and normal reviews from Opus high to Opus medium (Opus 5.5 at medium beats Opus 5 at high, and Codex reviews builds too).
 
 Edit `ROUTES` in [router.mjs](router.mjs) to change the table.
 

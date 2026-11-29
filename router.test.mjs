@@ -19,6 +19,7 @@ import {
   readDecision,
   route,
   classify,
+  uiReviewRoute,
 } from './router.mjs';
 
 const label = (over = {}) => ({
@@ -77,7 +78,9 @@ test('a harder task never gets a weaker model', () => {
 test('documented starting points', () => {
   assert.deepEqual(pick(decide(label({ category: 'chat_simple' }))), ['sonnet', 'low']);
   assert.deepEqual(pick(decide(label({ category: 'coding_routine' }))), ['sonnet', 'medium']);
-  assert.deepEqual(pick(decide(label({ category: 'coding_hard' }))), ['opus', 'medium']);
+  assert.deepEqual(pick(decide(label({ category: 'coding_hard' }))), ['sonnet', 'high']);
+  assert.deepEqual(pick(decide(label({ category: 'coding_hard', difficulty: 'hard' }))), ['opus', 'high']);
+  assert.deepEqual(pick(decide(label({ category: 'review_verify' }))), ['opus', 'medium']);
   assert.deepEqual(pick(decide(label({ category: 'deep_reasoning' }))), ['fable', 'high']);
 });
 
@@ -192,7 +195,7 @@ test('escalation raises effort first, then the model, and ends', () => {
 test('route calls the Decisions API with Bison and uses its answer', async () => {
   const f = fakeFetch(decision({ category: 'review_verify', p: 0.95 }));
   const r = await route('Review this pull request', { apiKey: 'test-key', classifierModel: undefined, fetchImpl: f });
-  assert.deepEqual(pick(r), ['opus', 'high']);
+  assert.deepEqual(pick(r), ['opus', 'medium']);
   assert.equal(r.source, 'classifier');
   assert.equal(r.classifierModel, 'baseten/bison-1');
   assert.equal(fakeFetch.last.url, 'https://openrouter.ai/api/alpha/decisions');
@@ -317,6 +320,16 @@ test('policy: Sonnet small jobs, Opus coordination, hard builds and hard researc
       else if (builds.includes(category)) assert.notEqual(model, 'fable', where);
       else assert.equal(model, 'sonnet', where);
     }
+  }
+});
+
+test('UI and UX review titles get a fixed route (Opus first, Sonnet rerun); fixes and builds do not', () => {
+  const first = ['Admin UI simplicity review', 'Web guidelines review of inbox UI', 'UX review of checkout', 'Review the screens'];
+  for (const t of first) assert.deepEqual(uiReviewRoute(t), { model: 'opus', effort: 'medium', rerun: false }, t);
+  assert.deepEqual(uiReviewRoute('Rerun UI simplicity review'), { model: 'sonnet', effort: 'medium', rerun: true });
+  assert.deepEqual(uiReviewRoute('UI review again'), { model: 'sonnet', effort: 'medium', rerun: true });
+  for (const t of ['Apply admin UI review fixes', 'SaleForm UI fixes', 'Build T03 trim services', 'Review GeoLink site vs real services', 'Code review of router', '', null]) {
+    assert.equal(uiReviewRoute(t), null, String(t));
   }
 });
 
