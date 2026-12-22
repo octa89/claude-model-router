@@ -41,7 +41,7 @@ test('a subagent gets the router model and brief at spawn, and its effort on eac
 
   expect(ran[0]?.[0]).toBe('node')
   expect(ran[0]?.[1]?.endsWith('hook.mjs')).toBe(true)
-  expect(spawned?.model).toBe('fable')
+  expect(spawned?.model).toBe('claude-fable-5-2')
   expect(spawned?.prompt.includes('# Finishing work')).toBe(true)
 
   for await (const _ of $.turn.step({ turnId: 't1', index: 0, model: 'claude-fable-5-2', messageCount: 1, agentId: 'agent-1' })) {
@@ -119,8 +119,8 @@ test('a session in a git worktree is a worker: routed once from its first task',
 
   expect(routerCalls.length).toBe(1)
   expect(seen).toEqual([
-    { model: 'sonnet', effort: 'high' },
-    { model: 'sonnet', effort: 'high' },
+    { model: 'claude-sonnet-5-6', effort: 'high' },
+    { model: 'claude-sonnet-5-6', effort: 'high' },
   ])
 })
 

@@ -1,6 +1,6 @@
 # claude-model-router
 
-Picks a Claude model and effort level for each subagent that Claude Code starts. The main session is the coordinator on Opus 5.5; small jobs go to Sonnet 5.5, deep work to Fable 5.2, and planning and reviews stay on Opus.
+Picks a Claude model and effort level for each subagent that Claude Code starts. The main session is the coordinator; small jobs go to Sonnet 5.6, deep work to Fable 5.2, and planning and reviews go to Opus 5.6. Since 2026-12-22 the mod hands subagents the full model id (`claude-opus-5-6`, `claude-sonnet-5-6`), not the bare alias, which ran the app's default version (5.5); edit `MODEL_IDS` in [status-mod/hooks/register.tsx](status-mod/hooks/register.tsx) and `MODELS` in [router.mjs](router.mjs) together.
 
 The routing runs inside the `router-status` mod, at the moment a subagent starts (its `agent.spawn` hook sets the model and brief, its `turn.step` hook sets the effort of each of the subagent's requests). It does not use a PreToolUse hook: a hook that rewrites the Agent call makes auto mode send the call back once. Sessions are routed too, in every Claude Code app (terminal, desktop, IDE), because the mod loads wherever your user plugins do:
 

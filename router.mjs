@@ -31,8 +31,8 @@ export const MAX_IMAGES = 16;
 
 export const MODELS = {
   haiku: { id: 'claude-haiku-5-5', openrouterId: 'anthropic/claude-haiku-5.5', rank: 0 },
-  sonnet: { id: 'claude-sonnet-5-5', openrouterId: 'anthropic/claude-sonnet-5.5', rank: 1 },
-  opus: { id: 'claude-opus-5-5', openrouterId: 'anthropic/claude-opus-5.5', rank: 2 },
+  sonnet: { id: 'claude-sonnet-5-6', openrouterId: 'anthropic/claude-sonnet-5.6', rank: 1 },
+  opus: { id: 'claude-opus-5-6', openrouterId: 'anthropic/claude-opus-5.6', rank: 2 },
   fable: { id: 'claude-fable-5-2', openrouterId: 'anthropic/claude-fable-5.2', rank: 3 },
 };
 

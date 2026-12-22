@@ -29,16 +29,30 @@ async function projectName($: EngineInterface): Promise<string> {
 }
 
 // Standing instruction for a session that can start subagents. The main
-// session is the coordinator (Opus 5.5); the router gives each subagent its
-// model: Sonnet 5.5 for small jobs, Fable 5.2 for deep work, Opus for
+// session is the coordinator; the router gives each subagent its
+// model: Sonnet 5.6 for small jobs, Fable 5.2 for deep work, Opus 5.6 for
 // planning and review. Measured: a Sonnet run that failed passed on Opus;
 // Anthropic found "run cheap, re-run failures higher" holds the pass rate for
 // about 40% less.
 const RETRY_RULE = [
-  "Model router: you are the coordinator. Subagents are routed to a model and effort automatically (Sonnet 5.5 for small jobs, Fable 5.2 for deep work, Opus 5.5 for planning and review), so leave the Agent call's model and effort unset.",
+  "Model router: you are the coordinator. Subagents are routed to a model and effort automatically (Sonnet 5.6 for small jobs, Fable 5.2 for deep work, Opus 5.6 for planning and review), so leave the Agent call's model and effort unset.",
   'Run builds and other long tasks as subagents with the Agent tool (in their own worktree when they change code), not as separate sessions, so they are routed too.',
   'When a subagent that ran on Sonnet or Haiku fails a check you can see (tests or build fail, a checker rejects it, or its result is plainly wrong or incomplete), start it once more with the same brief and model "opus" on the Agent call. Retry once only; for a failure on Opus or Fable, handle it as you normally would.',
 ].join(' ')
+
+// The exact model id for each name the router answers with. A bare alias
+// ("opus") runs whatever version the app defaults to, which can lag a new
+// release, so routed subagents and worker sessions get the full id.
+// Keep in step with MODELS in ../router.mjs. Changed 2026-12-22: Opus and
+// Sonnet 5.5 to 5.6 at the user's request.
+export const MODEL_IDS: Record<string, string> = {
+  haiku: 'claude-haiku-5-5',
+  sonnet: 'claude-sonnet-5-6',
+  opus: 'claude-opus-5-6',
+  fable: 'claude-fable-5-2',
+}
+
+export const modelId = (name: string): string => MODEL_IDS[name] ?? name
 
 async function appendLine($: EngineInterface, path: string, entry: object): Promise<void> {
   let text = ''
@@ -196,7 +210,7 @@ export const parse = (tail: string, sessionId: string): { latest: string; byKey:
 }
 
 // What the router asked for, waiting to be tied to the subagent's own id.
-type Pending = { description: string; subagentType: string; effort: string }
+type Pending = { description: string; subagentType: string; effort: string; model: string }
 
 /** What the router's reply asks for: model, effort and the brief to run. */
 export const readDecision = (
@@ -240,6 +254,9 @@ export const register: Register = on => {
   // The effort the router chose, by subagent id, and choices whose subagent
   // has no id yet (its first request can come before the spawn answers).
   const efforts = new Map<string, string>()
+  // The full model id the router chose, by subagent id, so each request runs
+  // on it even if the spawn kept an alias.
+  const models = new Map<string, string>()
   const pending: Pending[] = []
 
 
@@ -285,8 +302,13 @@ export const register: Register = on => {
         )
 
         if (decision !== null) {
-          spawn = { ...e, model: decision.model, prompt: decision.prompt ?? e.prompt }
-          entry = { description: e.description, subagentType: e.subagentType, effort: decision.effort }
+          spawn = { ...e, model: modelId(decision.model), prompt: decision.prompt ?? e.prompt }
+          entry = {
+            description: e.description,
+            subagentType: e.subagentType,
+            effort: decision.effort,
+            model: modelId(decision.model),
+          }
           pending.push(entry)
           try {
             lastSubagent = await refreshLabels($)
@@ -307,7 +329,10 @@ export const register: Register = on => {
     if (entry !== null) {
       const at = pending.indexOf(entry)
       if (at >= 0) pending.splice(at, 1)
-      if (agentId !== undefined) efforts.set(agentId, entry.effort)
+      if (agentId !== undefined) {
+        efforts.set(agentId, entry.effort)
+        models.set(agentId, entry.model)
+      }
     }
 
     if (agentId !== undefined) {
@@ -368,7 +393,7 @@ export const register: Register = on => {
           )
 
           if (decision !== null) {
-            route = { role: 'worker', model: decision.model, effort: decision.effort }
+            route = { role: 'worker', model: modelId(decision.model), effort: decision.effort }
             $.ui.status(`This session: ${capital(decision.model)} · ${decision.effort} effort`)
           }
         }
@@ -394,13 +419,15 @@ export const register: Register = on => {
       if (found !== undefined) {
         effort = found.effort
         efforts.set(e.agentId, effort)
+        models.set(e.agentId, found.model)
         pending.splice(at, 1)
       }
     }
 
     // A worker main session runs on the model and effort chosen at its start.
     const main = e.agentId === undefined ? await read($, mainRoute) : undefined
-    const model = main?.role === 'worker' ? main.model : e.model
+    const routedModel = e.agentId !== undefined ? models.get(e.agentId) : undefined
+    const model = main?.role === 'worker' ? modelId(main.model) : routedModel ?? e.model
 
     if (main?.role === 'worker') {
       effort = main.effort
